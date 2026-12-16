@@ -83,16 +83,20 @@ module.exports = [
   },
   {
     id: 'toekomst-met-gaan',
-    name: 'Toekomst met gaan (ik ga koken)',
+    name: 'Toekomst met gaan (ik kook, ik ga koken)',
     group: 'Werkwoorden',
     level: 'A1',
     explainer: [
       'Over later praten: gaan + het hele werkwoord aan het eind.',
       'Ik ga morgen koken. Wij gaan zaterdag verhuizen.',
       'gaan: ik ga, jij/u gaat, hij/zij/het gaat, wij/jullie/zij gaan.',
+      'Na gaan altijd het hele werkwoord: Hij gaat morgen werken (niet: werkt).',
+      'Over nu of elke dag? Geen gaan, gewoon de tegenwoordige tijd: Ik kook elke dag.',
     ],
     rules: {
       gaan: 'gaan: ik ga, jij/u gaat, hij/zij/het gaat, wij/jullie/zij gaan. Het andere werkwoord staat heel aan het eind.',
+      inf: 'Na gaan staat het hele werkwoord aan het eind: Ik ga morgen koken, hij gaat morgen werken.',
+      nu: 'Gaat het over nu of over elke dag? Dan geen gaan, maar de tegenwoordige tijd: ik kook, hij kookt, wij koken.',
     },
   },
 ];
