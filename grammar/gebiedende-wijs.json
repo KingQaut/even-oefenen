@@ -14,7 +14,7 @@
     ["___ veel water!", "drinken", "Drink", "stam"],
     ["___ voorzichtig!", "zijn", "Wees", "zijn"],
     ["___ je jas aan!", "doen", "Doe", "stam"],
-    ["___ hier links!", "gaan", "Ga", "stam"],
+    ["___ hier linksaf!", "gaan", "Ga", "stam"],
     ["___ de zin!", "herhalen", "Herhaal", "lang"],
     ["___ je handen!", "wassen", "Was", "kort"],
     ["___ het raam!", "openen", "Open", "stam"],
@@ -40,7 +40,7 @@
     ["___ niet bang!", "zijn", "Wees", "zijn"],
     ["___ het formulier in!", "invullen", "Vul", "scheid"],
     ["___ mij!", "volgen", "Volg", "stam"],
-    ["___ je brief!", "schrijven", "Schrijf", "vz"],
+    ["___ een paraplu mee!", "meenemen", "Neem", "scheid"],
     ["___ de oefening!", "maken", "Maak", "lang"]
   ]
 }
