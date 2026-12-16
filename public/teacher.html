@@ -12,6 +12,7 @@
   <div class="masthead">
     <h1>Maak de kop af</h1>
     <div class="mastright">
+      <button class="stop" id="explainBtn" hidden aria-expanded="false">Uitleg</button>
       <button class="stop" id="stopBtn" hidden>Stop het spel</button>
       <span class="meta" id="meta"></span>
       <button class="miniqr" id="miniQr" hidden title="Klik om de QR-code groot te tonen" aria-label="Toon de QR-code groot"></button>
@@ -28,9 +29,31 @@
     </div>
   </div>
 
+  <div class="explainer" id="playExplainer" hidden>
+    <h3>Uitleg: <span id="playTopic"></span></h3>
+    <ul id="playExplainerList"></ul>
+  </div>
+
   <section id="lobby" hidden>
+    <div class="gamepick" role="group" aria-label="Kies een spel">
+      <button id="pickKop" aria-pressed="true">Maak de kop af</button>
+      <button id="pickGrammar" aria-pressed="false">Grammatica</button>
+    </div>
     <div class="cols">
-      <div class="card">
+      <div class="card" id="grammarCard" hidden>
+        <h2>1. Kies een onderwerp</h2>
+        <div id="topics"></div>
+        <div class="row" style="margin-top:12px">
+          <label for="gCount" style="margin:0">Aantal zinnen</label>
+          <select id="gCount"></select>
+        </div>
+        <div class="explainer" id="gExplainer" hidden>
+          <h3>Vertel dit eerst aan de klas</h3>
+          <ul id="gExplainerList"></ul>
+        </div>
+        <p class="muted small">De zinnen zijn automatisch gemaakt en gecontroleerd met een script. Ziet u een fout? Klik bij de onthulling op een ander antwoord om het goed te keuren, en meld de fout aan de beheerder van deze site.</p>
+      </div>
+      <div class="card" id="kopCard">
         <h2>1. Koppen voorbereiden</h2>
         <p class="muted small">Kies nieuws van vandaag of zinnen op niveau A1, A2 of B1 en klik op de regels die je wilt gebruiken. Klik daarna onderaan in elke regel op het woord dat de studenten moeten raden. De koppen blijven bewaard op deze laptop.</p>
         <div class="news">
@@ -73,8 +96,11 @@
     <p class="headline" id="aHeadline"></p>
     <div class="chips" id="aPlayers"></div>
     <div class="bar">
-      <span class="count" id="aCount"></span>
-      <button class="primary" id="revealBtn">Laat de antwoorden zien</button>
+      <span class="count" id="aCount" role="status"></span>
+      <span class="row">
+        <label class="check small"><input type="checkbox" id="sound"> Geluid als iedereen klaar is</label>
+        <button class="primary" id="revealBtn">Laat de antwoorden zien</button>
+      </span>
     </div>
   </section>
 
@@ -82,6 +108,7 @@
     <div class="kicker" id="rKicker"></div>
     <p class="headline" id="rHeadline"></p>
     <p class="article" id="rLink" hidden><a id="rLinkA" target="_blank" rel="noopener noreferrer">Lees het artikel ↗</a></p>
+    <p class="rule" id="rRule" hidden></p>
     <div class="guesses" id="rGuesses"></div>
     <div class="bar">
       <span class="muted small">Klik op een antwoord dat ook goed Nederlands is: dan krijgt het "Kan ook!".</span>
@@ -112,6 +139,13 @@ const SAMPLE = [
 ];
 
 let room = load('mdka_room', null);    // {code, hostKey}
+let game = load('mdka_game', 'kop');   // 'kop' of 'grammar'
+let gTopic = load('mdka_gtopic', '');  // gekozen grammatica-onderwerp
+let gCount = load('mdka_gcount', 5);
+let gTopics = [];
+let soundOn = load('mdka_sound', false);  // standaard uit
+let wasAllIn = false;
+const BASE_TITLE = document.title;
 let heads = load('mdka_heads', []);    // [{text, hidden}]
 let lastSig = '';
 
@@ -412,7 +446,72 @@ async function host(action, extra) {
   }
 }
 
+// --- Grammatica ---
+function renderGame() {
+  $('pickKop').setAttribute('aria-pressed', game === 'kop');
+  $('pickGrammar').setAttribute('aria-pressed', game === 'grammar');
+  $('kopCard').hidden = game !== 'kop';
+  $('grammarCard').hidden = game !== 'grammar';
+}
+$('pickKop').onclick = () => { game = 'kop'; save('mdka_game', game); renderGame(); };
+$('pickGrammar').onclick = () => { game = 'grammar'; save('mdka_game', game); renderGame(); };
+
+function renderTopics() {
+  const box = $('topics');
+  box.replaceChildren();
+  let lastHead = '';
+  for (const t of gTopics) {
+    const head = `${t.level} · ${t.group}`;
+    if (head !== lastHead) { box.append(el('div', 'topichead', head)); lastHead = head; }
+    const b = el('button', 'topic', t.name);
+    b.setAttribute('aria-pressed', t.id === gTopic);
+    b.onclick = () => { gTopic = t.id; save('mdka_gtopic', gTopic); renderTopics(); };
+    box.append(b);
+  }
+  const t = gTopics.find((x) => x.id === gTopic);
+  $('gExplainer').hidden = !t;
+  if (t) $('gExplainerList').replaceChildren(...t.explainer.map((line) => el('li', '', line)));
+}
+$('gCount').onchange = () => { gCount = Number($('gCount').value); save('mdka_gcount', gCount); };
+fetch('/api/grammar').then((r) => r.json()).then((d) => {
+  gTopics = d.topics;
+  if (!gTopics.some((t) => t.id === gTopic)) gTopic = '';
+  const opts = [];
+  for (let n = d.min; n <= d.max; n++) { const o = el('option', '', String(n)); o.value = n; opts.push(o); }
+  $('gCount').replaceChildren(...opts);
+  $('gCount').value = Math.min(d.max, Math.max(d.min, gCount));
+  renderTopics();
+}).catch(() => { $('topics').replaceChildren(el('p', 'error', 'De onderwerpen laden lukt nu niet. Ververs de pagina.')); });
+
+$('sound').checked = soundOn;
+$('sound').onchange = () => { soundOn = $('sound').checked; save('mdka_sound', soundOn); if (soundOn) chime(); };
+function chime() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    [660, 880].forEach((f, i) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      const t0 = ctx.currentTime + i * 0.18;
+      o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(0.2, t0 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.5);
+      o.connect(g).connect(ctx.destination);
+      o.start(t0);
+      o.stop(t0 + 0.55);
+    });
+  } catch {}
+}
+$('explainBtn').onclick = () => {
+  const open = $('playExplainer').hidden;
+  $('playExplainer').hidden = !open;
+  $('explainBtn').setAttribute('aria-expanded', open);
+};
+
 $('start').onclick = () => {
+  if (game === 'grammar') {
+    if (!gTopic) { $('err').textContent = 'Kies eerst een onderwerp bij stap 1.'; return; }
+    return host('start', { game: 'grammar', topic: gTopic, count: gCount });
+  }
   if (!heads.length) {
     $('err').textContent = 'Kies eerst een kop of zin bij stap 1: klik op een regel uit de lijst, of typ er zelf een en klik op Toevoegen.';
     return;
@@ -435,7 +534,10 @@ function show(id) {
 }
 function headline(node, h) {
   const gap = el('span', 'gap' + (h.word ? ' filled' : ''), h.word || ' ');
-  node.replaceChildren(h.before, gap, h.after);
+  const parts = [h.before, gap];
+  if (h.hint) parts.push(el('span', 'hint', ` (${h.hint})`));
+  parts.push(h.after);
+  node.replaceChildren(...parts);
 }
 
 function renderJoin() {
@@ -455,7 +557,16 @@ function render(s) {
   // Tijdens het spel blijft een kleine QR-code zichtbaar, zodat studenten opnieuw kunnen meedoen.
   $('miniQr').hidden = s.phase === 'lobby';
   $('stopBtn').hidden = s.phase !== 'answer' && s.phase !== 'reveal';
+  // Uitleg bij het grammatica-onderwerp, op te vragen tijdens het spel.
+  const playing = s.phase === 'answer' || s.phase === 'reveal';
+  $('explainBtn').hidden = !(playing && s.topic);
+  if (!playing || !s.topic) { $('playExplainer').hidden = true; $('explainBtn').setAttribute('aria-expanded', false); }
+  if (s.topic) {
+    $('playTopic').textContent = s.topic.name;
+    $('playExplainerList').replaceChildren(...s.topic.explainer.map((line) => el('li', '', line)));
+  }
   if (s.phase === 'lobby') $('qrOverlay').hidden = true;
+  if (s.phase !== 'answer') { wasAllIn = false; document.title = BASE_TITLE; }
   const plain = !!(s.headline && s.headline.plain);  // eenvoudige zin in plaats van krantenkop
   const kicker = `${plain ? 'Zin' : 'Kop'} ${s.idx + 1} van ${s.total}`;
   if (s.phase === 'lobby') {
@@ -475,18 +586,26 @@ function render(s) {
     headline($('aHeadline'), s.headline);
     $('aPlayers').replaceChildren(...s.players.map((p) => el('span', 'chip' + (p.answered ? ' done' : ''), (p.answered ? '✓ ' : '') + p.name)));
     const n = s.players.filter((p) => p.answered).length;
-    $('aCount').textContent = `${n} van ${s.players.length} klaar`;
+    const allIn = s.players.length > 0 && n === s.players.length;
+    $('aCount').textContent = allIn ? `Iedereen heeft geantwoord (${n} van ${n}) ✓` : `${n} van ${s.players.length} klaar`;
+    $('aCount').classList.toggle('allin', allIn);
+    $('revealBtn').classList.toggle('ready', allIn);
+    document.title = allIn ? '✓ Iedereen klaar · ' + BASE_TITLE : BASE_TITLE;
+    if (allIn && !wasAllIn && soundOn) chime();
+    wasAllIn = allIn;
     return show('answer');
   }
   if (s.phase === 'reveal') {
     $('rKicker').textContent = kicker;
+    $('rRule').hidden = !s.headline.rule;
+    $('rRule').textContent = s.headline.rule || '';
     headline($('rHeadline'), s.headline);
     $('rLink').hidden = !s.headline.link;
     if (s.headline.link) $('rLinkA').href = s.headline.link;
     $('rGuesses').replaceChildren(...s.groups.map((g) => {
       const b = el('button', 'guess' + (g.correct ? ' correct' : g.ok ? ' ok' : ''));
       b.append(el('div', 'w', g.text), el('div', 'n', g.names.join(', ')));
-      if (g.correct) { b.append(el('div', 'tag', plain ? 'Het goede woord' : 'Zoals in de krant')); b.disabled = true; b.style.opacity = 1; }
+      if (g.correct) { b.append(el('div', 'tag', s.game === 'grammar' ? 'Goed' : plain ? 'Het goede woord' : 'Zoals in de krant')); b.disabled = true; b.style.opacity = 1; }
       else {
         if (g.ok) b.append(el('div', 'tag', 'Kan ook!'));
         b.onclick = () => host('mark', { key: g.key });
@@ -494,7 +613,7 @@ function render(s) {
       return b;
     }));
     if (!s.groups.length) $('rGuesses').replaceChildren(el('p', 'muted', 'Geen antwoorden.'));
-    $('nextBtn').textContent = s.idx + 1 < s.total ? 'Volgende kop' : 'Afsluiten';
+    $('nextBtn').textContent = s.idx + 1 < s.total ? (plain ? 'Volgende zin' : 'Volgende kop') : 'Afsluiten';
     return show('reveal');
   }
   show('end');
@@ -522,6 +641,7 @@ async function poll() {
 }
 
 (async () => {
+  renderGame();
   renderHeads();
   await ensureRoom();
   renderJoin();

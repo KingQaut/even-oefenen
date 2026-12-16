@@ -4,7 +4,8 @@
   "description": "Klassenspel voor NT2 (A1/A2): raad het ontbrekende woord in een krantenkop.",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "check": "node scripts/check-grammar.js"
   },
   "engines": {
     "node": ">=18"

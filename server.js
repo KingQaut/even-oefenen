@@ -4,6 +4,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const grammar = require('./grammar');
 
 const PORT = process.env.PORT || 3000;
 const PUBLIC = path.join(__dirname, 'public');
@@ -12,6 +13,14 @@ const MAX_PLAYERS = 30;
 const MAX_HEADLINES = 40;
 
 const rooms = new Map();
+
+// Grammatica: onderwerpen en zinnen (zie grammar/). Fouten staan in het log; controleer met: npm run check
+const GRAMMAR = grammar.load();
+const grammarProblems = grammar.check(GRAMMAR);
+if (grammarProblems.length) console.error('Let op, problemen in de grammaticazinnen:\n - ' + grammarProblems.join('\n - '));
+const GRAMMAR_BY_ID = new Map(GRAMMAR.map((t) => [t.id, t]));
+const MIN_SENTENCES = 3;
+const MAX_SENTENCES = 10;
 
 const STATIC = {
   '/': ['index.html', 'text/html; charset=utf-8'],
@@ -110,16 +119,38 @@ function buildHeadline(h) {
   };
 }
 
+// Een grammaticaronde: willekeurige zinnen uit het gekozen onderwerp.
+function buildGrammar(topicId, count) {
+  const t = GRAMMAR_BY_ID.get(String(topicId));
+  if (!t) return null;
+  const n = Math.min(MAX_SENTENCES, Math.max(MIN_SENTENCES, Number(count) || 5));
+  const pool = t.items.slice();
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = crypto.randomInt(i + 1);
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, n).map((it) => {
+    const [before, after] = it.s.split('___');
+    return {
+      before, after, word: it.answers[0], accept: it.answers.map(norm),
+      hint: it.hint, rule: t.rules[it.rule] || '', plain: true, link: '',
+    };
+  });
+}
+
+// Is dit antwoord goed? Bij grammatica kunnen meer antwoorden goed zijn (bv. kunt/kan).
+const isRight = (h, key) => (h.accept ? h.accept.includes(key) : key === norm(h.word));
+
 function groupsFor(room) {
   const h = room.headlines[room.idx];
-  const right = norm(h.word);
   const map = new Map();
   for (const [pid, ans] of room.answers) {
     const p = room.players.get(pid);
     if (!p) continue;
     const key = norm(ans);
     if (!map.has(key)) {
-      map.set(key, { key, text: key === right ? h.word : ans, names: [], correct: key === right, ok: room.approved.has(key) });
+      const right = isRight(h, key);
+      map.set(key, { key, text: key === norm(h.word) ? h.word : ans, names: [], correct: right, ok: room.approved.has(key) });
     }
     map.get(key).names.push(p.name);
   }
@@ -133,14 +164,20 @@ function view(room, pid) {
     players: [...room.players].map(([id, p]) => ({ name: p.name, answered: room.answers.has(id) })),
     idx: room.idx,
     total: room.headlines.length,
+    game: room.game,
   };
+  // De uitleg bij het onderwerp is alleen voor de docent.
+  if (!pid && room.topic) s.topic = { name: room.topic.name, level: room.topic.level, explainer: room.topic.explainer };
   const h = room.headlines[room.idx];
   if (h && (room.phase === 'answer' || room.phase === 'reveal')) {
     s.headline = { before: h.before, after: h.after, plain: h.plain };
+    if (h.hint) s.headline.hint = h.hint;
     if (room.phase === 'reveal') {
       s.headline.word = h.word;
       s.headline.link = h.link;
-      s.groups = groupsFor(room);
+      if (h.rule) s.headline.rule = h.rule;
+      // Bij grammatica ziet alleen de docent alle antwoorden; een student ziet alleen zijn eigen antwoord.
+      if (!pid || room.game !== 'grammar') s.groups = groupsFor(room);
     }
   }
   if (pid) {
@@ -148,7 +185,7 @@ function view(room, pid) {
     s.me = { name: room.players.get(pid).name, answer };
     if (room.phase === 'reveal') {
       const key = norm(answer);
-      s.me.result = !answer ? 'none' : key === norm(h.word) ? 'correct' : room.approved.has(key) ? 'ok' : 'other';
+      s.me.result = !answer ? 'none' : isRight(h, key) ? 'correct' : room.approved.has(key) ? 'ok' : 'other';
     }
   }
   return s;
@@ -176,9 +213,19 @@ function readBody(req) {
 function hostAction(room, b) {
   switch (b.action) {
     case 'start': {
-      if (!Array.isArray(b.headlines)) return 'Geen koppen.';
-      const list = b.headlines.slice(0, MAX_HEADLINES).map(buildHeadline).filter(Boolean);
-      if (!list.length) return 'Geen geldige koppen.';
+      let list;
+      if (b.game === 'grammar') {
+        list = buildGrammar(b.topic, b.count);
+        if (!list || !list.length) return 'Kies eerst een onderwerp.';
+        room.game = 'grammar';
+        room.topic = GRAMMAR_BY_ID.get(String(b.topic));
+      } else {
+        if (!Array.isArray(b.headlines)) return 'Geen koppen.';
+        list = b.headlines.slice(0, MAX_HEADLINES).map(buildHeadline).filter(Boolean);
+        if (!list.length) return 'Geen geldige koppen.';
+        room.game = 'kop';
+        room.topic = null;
+      }
       room.headlines = list;
       room.idx = 0;
       room.answers = new Map();
@@ -192,7 +239,7 @@ function hostAction(room, b) {
     case 'mark': {
       if (room.phase !== 'reveal') return null;
       const key = norm(b.key || '');
-      if (!key || key === norm(room.headlines[room.idx].word)) return null;
+      if (!key || isRight(room.headlines[room.idx], key)) return null;
       if (room.approved.has(key)) room.approved.delete(key); else room.approved.add(key);
       return null;
     }
@@ -205,6 +252,8 @@ function hostAction(room, b) {
       return null;
     case 'lobby':
       room.phase = 'lobby';
+      room.game = null;
+      room.topic = null;
       room.headlines = [];
       room.idx = 0;
       room.answers = new Map();
@@ -233,12 +282,19 @@ async function api(req, res, url) {
       return send(res, 502, { error: `Deze bron geeft nu geen nieuws (${e.message}). Probeer een andere bron.` });
     }
   }
+  if (parts[1] === 'grammar' && req.method === 'GET') {
+    return send(res, 200, {
+      topics: GRAMMAR.map((t) => ({ id: t.id, name: t.name, group: t.group, level: t.level, explainer: t.explainer, count: t.items.length })),
+      min: MIN_SENTENCES, max: MAX_SENTENCES,
+    });
+  }
   if (parts[1] !== 'room') return send(res, 404, { error: 'Niet gevonden.' });
 
   if (parts.length === 2 && req.method === 'POST') {
     const room = {
       code: newCode(), hostKey: crypto.randomBytes(16).toString('hex'), touched: Date.now(),
       phase: 'lobby', players: new Map(), headlines: [], idx: 0, answers: new Map(), approved: new Set(),
+      game: null, topic: null,
     };
     rooms.set(room.code, room);
     return send(res, 200, { code: room.code, hostKey: room.hostKey });
