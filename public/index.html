@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Maak de kop af</title>
+<title>Even Oefenen</title>
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
 <main>
   <div class="masthead">
-    <h1>Maak de kop af</h1>
+    <h1>Even Oefenen</h1>
     <span class="meta" id="who"></span>
   </div>
 
@@ -40,7 +40,7 @@
     <p class="headline" id="aHeadline"></p>
     <div class="card">
       <form id="ansForm" autocomplete="off">
-        <label for="ans">Welk woord mist?</label>
+        <label for="ans" id="ansLabel">Welk woord mist?</label>
         <input type="text" id="ans" maxlength="30" autocapitalize="none" autocorrect="off" spellcheck="false">
         <button class="primary big" type="submit" id="sendBtn">Verstuur</button>
         <div class="error" id="ansErr"></div>
@@ -54,7 +54,8 @@
     <p class="headline" id="rHeadline"></p>
     <p class="article" id="rLink" hidden><a id="rLinkA" target="_blank" rel="noopener noreferrer">Lees het artikel ↗</a></p>
     <div class="result" id="rResult"></div>
-    <h2>Alle antwoorden</h2>
+    <p class="rule" id="rRule" hidden></p>
+    <h2 id="rAllHead">Alle antwoorden</h2>
     <div class="guesses" id="rGuesses"></div>
   </section>
 
@@ -88,7 +89,10 @@ function show(id) {
 
 function headline(node, h) {
   const gap = el('span', 'gap' + (h.word ? ' filled' : ''), h.word || ' ');
-  node.replaceChildren(h.before, gap, h.after);
+  const parts = [h.before, gap];
+  if (h.hint) parts.push(el('span', 'hint', ` (${h.hint})`));
+  parts.push(h.after);
+  node.replaceChildren(...parts);
 }
 
 async function post(path, body) {
@@ -143,6 +147,7 @@ function render(s) {
     if (round !== lastRound) { lastRound = round; $('ans').value = ''; $('ansErr').textContent = ''; }
     $('aKicker').textContent = kicker;
     headline($('aHeadline'), s.headline);
+    $('ansLabel').textContent = s.game === 'grammar' ? `Vul de goede vorm van "${s.headline.hint}" in` : 'Welk woord mist?';
     sentAnswer = s.me.answer;
     updateSendBtn();
     $('sent').hidden = !s.me.answer;
@@ -156,6 +161,20 @@ function render(s) {
     if (s.headline.link) $('rLinkA').href = s.headline.link;
     const r = $('rResult');
     r.className = 'result ' + s.me.result;
+    $('rRule').hidden = !s.headline.rule;
+    $('rRule').textContent = s.headline.rule || '';
+    const groups = s.groups || [];  // bij grammatica ziet alleen de docent alle antwoorden
+    $('rAllHead').hidden = !s.groups;
+    if (s.game === 'grammar') {
+      r.textContent = {
+        correct: `Goed! "${s.me.answer}" is goed.`,
+        ok: `Ook goed! De docent keurt jouw antwoord "${s.me.answer}" goed.`,
+        other: `Fout. Jouw antwoord: "${s.me.answer}". Het goede antwoord is: "${s.headline.word}".`,
+        none: `Het goede antwoord is: "${s.headline.word}".`,
+      }[s.me.result];
+      $('rGuesses').replaceChildren();
+      return show('reveal');
+    }
     const src = plain ? 'Het goede woord is' : 'De krant schrijft';
     r.textContent = {
       correct: plain ? 'Precies goed!' : 'Precies goed! Dit woord staat in de krant.',
@@ -163,7 +182,7 @@ function render(s) {
       other: `Jouw woord: "${s.me.answer}". ${src}: "${s.headline.word}".`,
       none: `${src}: "${s.headline.word}".`,
     }[s.me.result];
-    $('rGuesses').replaceChildren(...s.groups.map((g) => {
+    $('rGuesses').replaceChildren(...groups.map((g) => {
       const d = el('div', 'guess' + (g.correct ? ' correct' : g.ok ? ' ok' : ''));
       d.append(el('div', 'w', g.text), el('div', 'n', g.names.join(', ')));
       if (g.correct) d.append(el('div', 'tag', plain ? 'Het goede woord' : 'Zoals in de krant'));

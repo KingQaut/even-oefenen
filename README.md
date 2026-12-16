@@ -1,6 +1,9 @@
-# Maak de kop af
+# Even Oefenen
 
-Klassenspel voor Nederlands A1/A2. De docent toont een krantenkop met één woord weg;
+Klassenspellen voor Nederlands A1/A2, met twee spellen: **Maak de kop af** en **Grammatica**
+(zie verderop).
+
+In Maak de kop af toont de docent een krantenkop met één woord weg;
 studenten typen op hun telefoon welk woord er mist. Daarna verschijnen alle antwoorden
 naast het echte woord.
 
@@ -41,4 +44,24 @@ Andere bronnen instellen kan met de omgevingsvariabele `NEWS_FEEDS`, bijvoorbeel
 
 ```bash
 NEWS_FEEDS='{"eigen":{"label":"Mijn bron","url":"https://voorbeeld.nl/rss"}}' node server.js
+```
+
+## Grammatica
+
+Op de docentpagina kiest de docent bovenaan **Grammatica** in plaats van Maak de kop af.
+De docent kiest een onderwerp en het aantal zinnen (3 tot 10). Onder de onderwerpen staat
+een korte uitleg om eerst aan de klas te vertellen; tijdens het spel staat die achter de
+knop **Uitleg**.
+
+- Per zin vullen de studenten de goede vorm van het werkwoord in.
+- De docent ziet wie al heeft geantwoord. Als iedereen klaar is, wordt de teller groen
+  en licht de knop op. Geluid kan aan met het vinkje (standaard uit).
+- Bij de onthulling ziet alleen de docent alle antwoorden met namen. Een student ziet
+  alleen het eigen antwoord, het goede antwoord en de regel.
+
+De onderwerpen staan in `grammar/topics.js`, de zinnen per onderwerp in `grammar/<onderwerp>.json`.
+Ze zijn automatisch gemaakt (met Claude). Controleer ze na elke wijziging met:
+
+```bash
+npm run check
 ```
