@@ -1,6 +1,9 @@
-# Maak de kop af
+# Even Oefenen
 
-Klassenspel voor Nederlands A1/A2. De docent toont een krantenkop met één woord weg;
+Klassenspellen voor Nederlands A1/A2, met twee spellen: **Maak de kop af** en **Grammatica**
+(zie verderop).
+
+In Maak de kop af toont de docent een krantenkop met één woord weg;
 studenten typen op hun telefoon welk woord er mist. Daarna verschijnen alle antwoorden
 naast het echte woord.
 

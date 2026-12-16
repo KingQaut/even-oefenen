@@ -1,4 +1,4 @@
-// Maak de kop af - kleine spelserver zonder afhankelijkheden.
+// Even Oefenen - kleine spelserver zonder afhankelijkheden.
 // Start: node server.js   (poort via PORT, standaard 3000)
 const http = require('http');
 const fs = require('fs');
@@ -362,7 +362,7 @@ http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': f[1], 'Cache-Control': 'no-cache' });
     res.end(data);
   });
-}).listen(PORT, () => console.log(`Maak de kop af draait op http://localhost:${PORT}  (docent: /docent)`));
+}).listen(PORT, () => console.log(`Even Oefenen draait op http://localhost:${PORT}  (docent: /docent)`));
 
 setInterval(() => {
   const now = Date.now();

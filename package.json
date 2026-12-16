@@ -1,7 +1,7 @@
 {
   "name": "maak-de-kop-af",
   "version": "1.0.0",
-  "description": "Klassenspel voor NT2 (A1/A2): raad het ontbrekende woord in een krantenkop.",
+  "description": "Even Oefenen: klassenspellen voor NT2 (A1/A2), Maak de kop af en Grammatica.",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
