@@ -1,6 +1,6 @@
 # Even Oefenen
 
-Klassenspellen voor Nederlands A1/A2, met twee spellen: **Maak de kop af** en **Grammatica**
+Klassenspellen voor Nederlands A1/A2, met drie spellen: **Maak de kop af**, **Grammatica** en **De of het?**
 (zie verderop).
 
 In Maak de kop af toont de docent een krantenkop met één woord weg;
@@ -65,3 +65,16 @@ Ze zijn automatisch gemaakt (met Claude). Controleer ze na elke wijziging met:
 ```bash
 npm run check
 ```
+
+## De of het?
+
+De docent kiest een thema en de tijd (30, 60 of 90 seconden). Na 3, 2, 1 ziet elke student
+steeds een woord en tikt op **de** of **het**. Iedereen speelt in eigen tempo en in een eigen
+volgorde. Een fout kost tijd, omdat het goede antwoord dan langer blijft staan.
+
+- Tijdens het spel ziet de docent hoeveel woorden iedereen heeft gedaan.
+- Na afloop toont het docentscherm de top 3 en de moeilijkste woorden van de klas. Andere
+  scores staan er niet bij. Een student ziet de eigen score en de eigen foute woorden.
+
+De woorden staan in `grammar/de-het.json` en zijn automatisch gemaakt (met Claude).
+`npm run check` controleert ze op dubbele woorden, maar niet of **de** of **het** klopt.

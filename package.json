@@ -1,7 +1,7 @@
 {
   "name": "maak-de-kop-af",
   "version": "1.0.0",
-  "description": "Even Oefenen: klassenspellen voor NT2 (A1/A2), Maak de kop af en Grammatica.",
+  "description": "Even Oefenen: klassenspellen voor NT2 (A1/A2), Maak de kop af, Grammatica en De of het?.",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const grammar = require('./grammar');
+const articles = require('./grammar/articles');
 
 const PORT = process.env.PORT || 3000;
 const PUBLIC = path.join(__dirname, 'public');
@@ -19,11 +20,18 @@ const rooms = new Map();
 
 // Grammatica: onderwerpen en zinnen (zie grammar/). Fouten staan in het log; controleer met: npm run check
 const GRAMMAR = grammar.load();
-const grammarProblems = grammar.check(GRAMMAR);
+const ARTICLES = articles.load();
+const grammarProblems = [...grammar.check(GRAMMAR), ...articles.check(ARTICLES)];
 if (grammarProblems.length) console.error('Let op, problemen in de grammaticazinnen:\n - ' + grammarProblems.join('\n - '));
 const GRAMMAR_BY_ID = new Map(GRAMMAR.map((t) => [t.id, t]));
 const MIN_SENTENCES = 3;
 const MAX_SENTENCES = 10;
+
+// De of het?: iedereen speelt tegelijk en in eigen tempo, tot de tijd om is.
+const RACE_SECONDS = [30, 60, 90];
+const RACE_COUNTDOWN_MS = 4000;   // 3, 2, 1 op alle telefoons
+const RACE_GRACE_MS = 2500;       // de laatste tikken mogen iets later binnenkomen
+const RACE_DECK = 150;            // meer woorden dan iemand in 90 seconden haalt
 
 const STATIC = {
   '/': ['index.html', 'text/html; charset=utf-8'],
@@ -123,17 +131,79 @@ function buildHeadline(h) {
   };
 }
 
+function shuffle(list) {
+  const a = list.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = crypto.randomInt(i + 1);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// De woorden van een speler, elk in een eigen volgorde. Wie laat binnenkomt, krijgt ze alsnog.
+function raceOf(room, p) {
+  if (!p.race || p.race.id !== room.race.id) {
+    const deck = [];
+    while (deck.length < RACE_DECK) {
+      const next = shuffle(room.race.words);
+      if (deck.length && next[0] === deck[deck.length - 1]) next.reverse();
+      deck.push(...next);
+    }
+    p.race = { id: room.race.id, deck: deck.slice(0, RACE_DECK), taps: '' };  // taps: 'd' of 'h' per woord
+  }
+  return p.race;
+}
+
+function raceScore({ deck, taps }) {
+  const wrong = new Map();
+  let right = 0;
+  [...taps].forEach((t, i) => {
+    if (deck[i][1][0] === t) right++;
+    else wrong.set(deck[i][0], deck[i][1]);
+  });
+  return { right, total: taps.length, wrong: [...wrong].map(([word, article]) => ({ word, article })) };
+}
+
+function raceView(room, pid) {
+  const now = Date.now();
+  const r = { id: room.race.id, name: room.topic.name, startsIn: Math.max(0, room.race.startsAt - now), left: Math.max(0, room.race.endsAt - now), seconds: room.race.seconds };
+  if (pid) {
+    const mine = raceOf(room, room.players.get(pid));
+    if (room.phase === 'race') return { ...r, deck: mine.deck, taps: mine.taps };
+    return { ...r, score: raceScore(mine) };
+  }
+  if (room.phase === 'race') return r;
+  // Uitslag voor de docent: alleen de top 3 met naam, en de moeilijkste woorden van de klas.
+  const scores = [];
+  const words = new Map();
+  for (const p of room.players.values()) {
+    const mine = raceOf(room, p);
+    const s = raceScore(mine);
+    if (s.total) scores.push({ name: p.name, right: s.right, total: s.total });
+    [...mine.taps].forEach((t, i) => {
+      const [word, article] = mine.deck[i];
+      const w = words.get(word) || { word, article, wrong: 0, total: 0 };
+      w.total++;
+      if (article[0] !== t) w.wrong++;
+      words.set(word, w);
+    });
+  }
+  scores.sort((a, b) => b.right - a.right || a.total - b.total);
+  return {
+    ...r,
+    top: scores.filter((s) => s.right).slice(0, 3),
+    right: scores.reduce((n, s) => n + s.right, 0),
+    total: scores.reduce((n, s) => n + s.total, 0),
+    hard: [...words.values()].filter((w) => w.wrong).sort((a, b) => b.wrong - a.wrong || b.wrong / b.total - a.wrong / a.total).slice(0, 8),
+  };
+}
+
 // Een grammaticaronde: willekeurige zinnen uit het gekozen onderwerp.
 function buildGrammar(topicId, count) {
   const t = GRAMMAR_BY_ID.get(String(topicId));
   if (!t) return null;
   const n = Math.min(MAX_SENTENCES, Math.max(MIN_SENTENCES, Number(count) || 5));
-  const pool = t.items.slice();
-  for (let i = pool.length - 1; i > 0; i--) {
-    const j = crypto.randomInt(i + 1);
-    [pool[i], pool[j]] = [pool[j], pool[i]];
-  }
-  return pool.slice(0, n).map((it) => {
+  return shuffle(t.items).slice(0, n).map((it) => {
     const [before, after] = it.s.split('___');
     return {
       before, after, word: it.answers[0], accept: it.answers.map(norm),
@@ -172,6 +242,10 @@ function view(room, pid) {
   };
   // De uitleg bij het onderwerp is alleen voor de docent.
   if (!pid && room.topic) s.topic = { name: room.topic.name, level: room.topic.level, explainer: room.topic.explainer };
+  if (room.phase === 'race' || room.phase === 'score') {
+    s.race = raceView(room, pid);
+    if (!pid) s.players = [...room.players.values()].map((p) => ({ name: p.name, count: raceOf(room, p).taps.length }));
+  }
   const h = room.headlines[room.idx];
   if (h && (room.phase === 'answer' || room.phase === 'reveal')) {
     s.headline = { before: h.before, after: h.after, plain: h.plain };
@@ -218,6 +292,21 @@ function hostAction(room, b) {
   switch (b.action) {
     case 'start': {
       let list;
+      if (b.game === 'articles') {
+        const t = ARTICLES.find((x) => x.id === b.topic);
+        if (!t) return 'Kies eerst een thema.';
+        const seconds = RACE_SECONDS.includes(Number(b.seconds)) ? Number(b.seconds) : 60;
+        const startsAt = Date.now() + RACE_COUNTDOWN_MS;
+        room.game = 'articles';
+        room.topic = { name: t.name, level: 'A1', explainer: articles.EXPLAINER };
+        room.race = { id: crypto.randomBytes(4).toString('hex'), words: t.words, seconds, startsAt, endsAt: startsAt + seconds * 1000 };
+        room.headlines = [];
+        room.idx = 0;
+        room.answers = new Map();
+        room.approved = new Set();
+        room.phase = 'race';
+        return null;
+      }
       if (b.game === 'grammar') {
         list = buildGrammar(b.topic, b.count);
         if (!list || !list.length) return 'Kies eerst een onderwerp.';
@@ -253,6 +342,9 @@ function hostAction(room, b) {
       room.approved = new Set();
       if (room.idx + 1 < room.headlines.length) { room.idx++; room.phase = 'answer'; }
       else room.phase = 'end';
+      return null;
+    case 'finish':  // De of het?: eerder stoppen en de uitslag tonen
+      if (room.phase === 'race') { room.race.endsAt = Date.now(); room.phase = 'score'; }
       return null;
     case 'lobby':
       room.phase = 'lobby';
@@ -292,13 +384,19 @@ async function api(req, res, url) {
       min: MIN_SENTENCES, max: MAX_SENTENCES,
     });
   }
+  if (parts[1] === 'articles' && req.method === 'GET') {
+    return send(res, 200, {
+      themes: ARTICLES.map((t) => ({ id: t.id, name: t.name, count: t.words.length })),
+      seconds: RACE_SECONDS, explainer: articles.EXPLAINER,
+    });
+  }
   if (parts[1] !== 'room') return send(res, 404, { error: 'Niet gevonden.' });
 
   if (parts.length === 2 && req.method === 'POST') {
     const room = {
       code: newCode(), hostKey: crypto.randomBytes(16).toString('hex'), touched: Date.now(),
       phase: 'lobby', players: new Map(), headlines: [], idx: 0, answers: new Map(), approved: new Set(),
-      game: null, topic: null,
+      game: null, topic: null, race: null,
     };
     rooms.set(room.code, room);
     return send(res, 200, { code: room.code, hostKey: room.hostKey });
@@ -307,6 +405,7 @@ async function api(req, res, url) {
   const room = rooms.get(String(parts[2] || '').toUpperCase());
   if (!room) return send(res, 404, { error: 'Deze code bestaat niet.' });
   room.touched = Date.now();
+  if (room.phase === 'race' && Date.now() >= room.race.endsAt) room.phase = 'score';
   const action = parts[3];
 
   if (action === 'state' && req.method === 'GET') {
@@ -335,7 +434,7 @@ async function api(req, res, url) {
       }
       // Dezelfde student komt terug: neem de plaats en het antwoord over.
       room.players.delete(oldPid);
-      room.players.set(pid, { name: p.name, seen: Date.now() });
+      room.players.set(pid, { ...p, seen: Date.now() });
       if (room.answers.has(oldPid)) {
         room.answers.set(pid, room.answers.get(oldPid));
         room.answers.delete(oldPid);
@@ -353,6 +452,20 @@ async function api(req, res, url) {
     const ans = String(b.answer || '').trim().replace(/\s+/g, ' ').slice(0, 30);
     if (!norm(ans)) return send(res, 400, { error: 'Typ een woord.' });
     room.answers.set(b.pid, ans);
+    return send(res, 200, { ok: true });
+  }
+
+  // De telefoon stuurt steeds de hele rij tikken; zo gaat er bij slechte verbinding niets verloren.
+  if (action === 'taps') {
+    const p = room.players.get(b.pid);
+    if (!p) return send(res, 404, { error: 'Speler niet gevonden.' });
+    const now = Date.now();
+    if (!['race', 'score'].includes(room.phase) || b.race !== room.race.id || now < room.race.startsAt || now > room.race.endsAt + RACE_GRACE_MS) {
+      return send(res, 400, { error: 'De tijd is om.' });
+    }
+    const mine = raceOf(room, p);
+    const taps = String(b.taps || '');
+    if (/^[dh]+$/.test(taps) && taps.length <= mine.deck.length && taps.startsWith(mine.taps)) mine.taps = taps;
     return send(res, 200, { ok: true });
   }
 

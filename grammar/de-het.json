@@ -1,0 +1,22 @@
+{
+  "themes": [
+    { "id": "huis", "name": "In huis",
+      "de": ["stoel", "tafel", "deur", "lamp", "keuken", "kast", "bank", "kamer", "badkamer", "trap", "spiegel", "sleutel", "muur", "vloer"],
+      "het": ["huis", "bed", "raam", "balkon", "dak", "toilet", "gordijn", "kussen", "tapijt", "licht", "bad", "fornuis", "plafond", "laken"] },
+    { "id": "eten", "name": "Eten en drinken",
+      "de": ["appel", "banaan", "melk", "kaas", "koffie", "thee", "suiker", "soep", "rijst", "boter", "tomaat", "aardappel", "lepel", "vork"],
+      "het": ["brood", "ei", "water", "vlees", "fruit", "zout", "bier", "sap", "glas", "bord", "mes", "ontbijt", "broodje", "koekje"] },
+    { "id": "mensen", "name": "Mensen en lichaam",
+      "de": ["man", "vrouw", "vader", "moeder", "broer", "zus", "buurman", "vriend", "hand", "arm", "neus", "mond", "buik", "voet"],
+      "het": ["kind", "meisje", "gezin", "hoofd", "oor", "oog", "been", "gezicht", "lichaam", "hart", "bloed", "kleinkind", "neefje", "nichtje"] },
+    { "id": "werk", "name": "School en werk",
+      "de": ["school", "les", "docent", "pen", "computer", "baas", "collega", "tas", "vraag", "fout", "taal", "pauze", "afspraak", "telefoon"],
+      "het": ["boek", "woord", "antwoord", "schrift", "werk", "papier", "potlood", "examen", "diploma", "huiswerk", "kantoor", "bedrijf", "gesprek", "contract"] },
+    { "id": "stad", "name": "Stad en vervoer",
+      "de": ["auto", "fiets", "trein", "bus", "tram", "straat", "winkel", "brug", "markt", "weg", "halte", "supermarkt", "kerk", "bibliotheek"],
+      "het": ["station", "vliegtuig", "plein", "ziekenhuis", "park", "politiebureau", "stadhuis", "kaartje", "perron", "centrum", "verkeer", "restaurant", "hotel", "gebouw"] },
+    { "id": "natuur", "name": "Kleding, dieren en natuur",
+      "de": ["jas", "broek", "trui", "schoen", "jurk", "hoed", "zon", "regen", "wind", "boom", "bloem", "hond", "kat", "zee"],
+      "het": ["shirt", "overhemd", "jasje", "vest", "horloge", "pak", "weer", "strand", "bos", "dier", "paard", "schaap", "gras", "onweer"] }
+  ]
+}
