@@ -253,7 +253,7 @@ function render(s) {
     if (round !== lastRound) { lastRound = round; $('ans').value = ''; $('ansErr').textContent = ''; }
     $('aKicker').textContent = kicker;
     headline($('aHeadline'), s.headline);
-    $('ansLabel').textContent = s.game === 'grammar' ? `Vul de goede vorm van "${s.headline.hint}" in` : 'Welk woord mist?';
+    $('ansLabel').textContent = s.headline.prompt || 'Welk woord mist?';
     sentAnswer = s.me.answer;
     updateSendBtn();
     $('sent').hidden = !s.me.answer;
