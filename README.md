@@ -53,7 +53,8 @@ De docent kiest een onderwerp en het aantal zinnen (3 tot 10). Onder de onderwer
 een korte uitleg om eerst aan de klas te vertellen; tijdens het spel staat die achter de
 knop **Uitleg**.
 
-- Per zin vullen de studenten de goede vorm van het werkwoord in.
+- Er zijn elf A1-onderwerpen: werkwoorden, woorden en zinnen.
+- Per zin vullen de studenten één of twee woorden in. De opdracht staat boven het antwoordveld.
 - De docent ziet wie al heeft geantwoord. Als iedereen klaar is, wordt de teller groen
   en licht de knop op. Geluid kan aan met het vinkje (standaard uit).
 - Bij de onthulling ziet alleen de docent alle antwoorden met namen. Een student ziet

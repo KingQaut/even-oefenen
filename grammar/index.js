@@ -1,5 +1,5 @@
 // Laadt de grammatica-onderwerpen en hun zinnen.
-// Een zin in grammar/<id>.json is: [zin met ___, hint (hele werkwoord), goede antwoord(en) gescheiden door /, regel]
+// Een zin in grammar/<id>.json is: [zin met ___, hint (bv. het hele werkwoord), goede antwoord(en) gescheiden door /, regel]
 const fs = require('fs');
 const path = require('path');
 const topics = require('./topics');
@@ -29,10 +29,11 @@ function check(list) {
     const seen = new Set();
     t.items.forEach((it, i) => {
       if (typeof it.s !== 'string' || it.s.split('___').length !== 2) problems.push(`${where(i)}: precies één ___ nodig`);
-      if (!it.hint) problems.push(`${where(i)}: hint ontbreekt`);
+      if (!it.hint && !t.noHint) problems.push(`${where(i)}: hint ontbreekt`);
       if (!it.answers.length) problems.push(`${where(i)}: antwoord ontbreekt`);
       if (!t.rules || !t.rules[it.rule]) problems.push(`${where(i)}: regel "${it.rule}" bestaat niet`);
-      for (const a of it.answers) if (!/^[\p{L}'-]+$/u.test(a)) problems.push(`${where(i)}: antwoord "${a}" moet één woord zijn`);
+      const max = t.answerWords || 1;
+      for (const a of it.answers) if (!/^[\p{L}'-]+( [\p{L}'-]+)*$/u.test(a) || a.split(' ').length > max) problems.push(`${where(i)}: antwoord "${a}" mag maximaal ${max} woord(en) hebben`);
       const words = it.s.replace('___', it.answers[0] || '').split(/\s+/).length;
       if (words > MAX_WORDS) problems.push(`${where(i)}: zin te lang (${words} woorden, max. ${MAX_WORDS})`);
       if (/^___/.test(it.s) && it.answers.some((a) => a[0] !== a[0].toUpperCase())) problems.push(`${where(i)}: zin begint met ___, dus het antwoord begint met een hoofdletter`);

@@ -207,7 +207,7 @@ function buildGrammar(topicId, count) {
     const [before, after] = it.s.split('___');
     return {
       before, after, word: it.answers[0], accept: it.answers.map(norm),
-      hint: it.hint, rule: t.rules[it.rule] || '', plain: true, link: '',
+      hint: it.hint, prompt: (t.prompt || 'Vul de goede vorm van "{hint}" in').replace('{hint}', it.hint), rule: t.rules[it.rule] || '', plain: true, link: '',
     };
   });
 }
@@ -250,6 +250,7 @@ function view(room, pid) {
   if (h && (room.phase === 'answer' || room.phase === 'reveal')) {
     s.headline = { before: h.before, after: h.after, plain: h.plain };
     if (h.hint) s.headline.hint = h.hint;
+    if (h.prompt) s.headline.prompt = h.prompt;
     if (room.phase === 'reveal') {
       s.headline.word = h.word;
       s.headline.link = h.link;

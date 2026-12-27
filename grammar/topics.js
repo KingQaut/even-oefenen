@@ -3,6 +3,8 @@
 // De zinnen zijn automatisch gemaakt (met Claude) en gecontroleerd met: npm run check
 //
 // explainer: korte uitleg die de docent aan het begin vertelt (alleen op het docentscherm).
+// prompt: de opdracht op de telefoon ({hint} wordt de hint van de zin). Zonder prompt: "Vul de goede vorm van ... in".
+// noHint: de zinnen hebben geen hint. answerWords: hoeveel woorden een antwoord mag hebben (standaard 1).
 // rules: de regel die bij het antwoord hoort; elke zin verwijst naar een van deze sleutels.
 
 module.exports = [
@@ -100,6 +102,130 @@ module.exports = [
     rules: {
       gaan: 'gaan: ik ga, jij/u gaat, hij/zij/het gaat, wij/jullie/zij gaan. Het andere werkwoord staat heel aan het eind.',
       vraag: 'Staat jij of je achter gaan? Dan geen t: Ga jij morgen sporten?',
+    },
+  },
+  {
+    id: 'bezittelijk-voornaamwoord',
+    name: 'Bezittelijk voornaamwoord (mijn, jouw, zijn, haar, ons/onze)',
+    group: 'Woorden',
+    level: 'A1',
+    prompt: 'Vul in: mijn, jouw, uw, zijn, haar, ons of onze',
+    explainer: [
+      'Van wie is het? ik → mijn, jij → jouw of je, u → uw.',
+      'Een man → zijn: Ali en zijn fiets. Een vrouw → haar: Sara en haar tas.',
+      'wij → ons of onze. Bij een het-woord: ons huis. Bij een de-woord of meervoud: onze auto, onze kinderen.',
+      'Let op bij zijn en haar: kijk naar de persoon. Sara en haar vader.',
+    ],
+    rules: {
+      ik: 'ik → mijn: Dit is mijn tas.',
+      jij: 'jij → jouw of je: Is dit jouw tas? Is dit je tas?',
+      u: 'u → uw, met een w: Is dit uw tas?',
+      hij: 'Van een man → zijn: Ali zoekt zijn tas.',
+      zij: 'Van een vrouw → haar: Sara zoekt haar tas.',
+      onze: 'wij → onze bij een de-woord en bij meervoud: onze auto, onze kinderen.',
+      ons: 'wij → ons bij een het-woord: het huis → ons huis.',
+    },
+  },
+  {
+    id: 'persoonlijk-voornaamwoord',
+    name: 'Persoonlijk voornaamwoord (ik/mij, hij/hem)',
+    group: 'Woorden',
+    level: 'A1',
+    prompt: 'Welk woord past hier voor "{hint}"?',
+    explainer: [
+      'Wie doet het? ik, jij, u, hij, zij, het, wij, jullie, zij. Hij belt.',
+      'Niet de persoon die het doet? mij, jou, u, hem, haar, ons, jullie, hen of ze. Ik bel hem.',
+      'Ook na woorden als met, voor, bij en op: met mij, voor haar.',
+      'Vaak kan het ook kort: mij/me, jou/je, zij/ze, wij/we.',
+    ],
+    rules: {
+      ond: 'Deze persoon doet iets of is iets: ik, jij, u, hij, zij, wij, jullie, zij.',
+      obj: 'Deze persoon doet het niet zelf: mij, jou, hem, haar, ons. Ik bel hem.',
+      vz: 'Na met, voor, bij en op: mij, jou, hem, haar, ons. Dit is voor haar.',
+      u: 'u blijft altijd u: U belt mij. Ik bel u.',
+      jullie: 'jullie blijft altijd jullie: Jullie bellen mij. Ik bel jullie.',
+      mv: 'Voor meer mensen: ze of hen. Ik bel ze. Ik ga met hen mee.',
+      het: 'Voor een het-woord gebruik je het: het boek → Het ligt op de tafel.',
+    },
+  },
+  {
+    id: 'inversie',
+    name: 'Woordvolgorde: inversie (Morgen ga ik…)',
+    group: 'Zinnen',
+    level: 'A1',
+    prompt: 'Zet in de goede volgorde: {hint}',
+    answerWords: 2,
+    explainer: [
+      'Het werkwoord staat op plaats 2 in de zin.',
+      'Ik ga morgen naar school. Morgen ga ik naar school.',
+      'Begint de zin met een tijd of plaats? Dan eerst het werkwoord en dan de persoon.',
+      'Let op bij jij: geen t. Jij gaat → Morgen ga jij.',
+    ],
+    rules: {
+      inv: 'Het werkwoord staat op plaats 2, en dan komt de persoon: Morgen ga ik naar school.',
+      jij: 'Het werkwoord staat op plaats 2. Staat jij of je erachter? Dan geen extra t: Morgen ga jij.',
+    },
+  },
+  {
+    id: 'vraagwoorden',
+    name: 'Vraagwoorden (wie, wat, waar, wanneer, hoe)',
+    group: 'Zinnen',
+    level: 'A1',
+    prompt: 'Vul in: wie, wat, waar, wanneer of hoe',
+    noHint: true,
+    answerWords: 2,
+    explainer: [
+      'wie = een persoon. wat = een ding. waar = een plaats.',
+      'wanneer = een tijd. hoe = op welke manier.',
+      'Eerst het vraagwoord, dan het werkwoord: Waar woon je?',
+      'Tip: lees eerst het antwoord. In Utrecht → een plaats → waar.',
+    ],
+    rules: {
+      wie: 'wie vraagt naar een persoon: Wie is dat? – Mijn broer.',
+      wat: 'wat vraagt naar een ding: Wat eet je? – Een appel.',
+      waar: 'waar vraagt naar een plaats: Waar woon je? – In Utrecht.',
+      wanneer: 'wanneer vraagt naar een tijd: Wanneer heb je les? – Op maandag.',
+      hoe: 'hoe vraagt vaak naar de manier: Hoe kom je? – Met de fiets. Ook: Hoe heet je? Hoe oud? Hoe laat?',
+    },
+  },
+  {
+    id: 'gesloten-vragen',
+    name: 'Gesloten vragen (Woon jij hier? Ja, ik woon hier.)',
+    group: 'Zinnen',
+    level: 'A1',
+    prompt: 'Maak een vraag met: {hint}',
+    answerWords: 2,
+    explainer: [
+      'Een vraag met het antwoord ja of nee begint met het werkwoord.',
+      'Hij werkt hier. → Werkt hij hier?',
+      'Eerst het werkwoord, dan de persoon.',
+      'Let op bij jij: geen t. Jij woont → Woon jij hier? Bij u wel: Woont u hier?',
+    ],
+    rules: {
+      vraag: 'De vraag begint met het werkwoord, en dan komt de persoon: Werkt hij hier?',
+      jij: 'De vraag begint met het werkwoord. Staat jij of je erachter? Dan geen extra t: Woon jij hier?',
+    },
+  },
+  {
+    id: 'niet-of-geen',
+    name: 'Ontkenning: niet of geen',
+    group: 'Zinnen',
+    level: 'A1',
+    prompt: 'Vul in: niet of geen',
+    noHint: true,
+    explainer: [
+      'geen = niet een. Ik heb een auto. → Ik heb geen auto.',
+      'Ook geen bij een woord zonder de, het of een: Ik drink koffie. → Ik drink geen koffie.',
+      'In andere zinnen: niet. Ik werk niet. De winkel is niet open.',
+      'Bij de, het, mijn en jouw: niet. Dit is niet mijn jas.',
+    ],
+    rules: {
+      geen: 'een wordt geen: een auto → geen auto. Ook bij een woord zonder de, het of een: koffie → geen koffie.',
+      ww: 'niet hoort hier bij het werkwoord en staat aan het eind: Ik werk vandaag niet.',
+      bn: 'niet staat voor een woord als groot, duur of open: De jas is niet duur.',
+      plaats: 'niet staat voor een plaats met in, op of naar: Ik woon niet in Utrecht.',
+      mijn: 'Bij mijn, jouw en onze gebruik je niet: Dit is niet mijn jas.',
+      heel: 'niet staat voor het hele werkwoord aan het eind: Ik kan niet zwemmen.',
     },
   },
 ];
