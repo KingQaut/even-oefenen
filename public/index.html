@@ -59,6 +59,29 @@
     <div class="guesses" id="rGuesses"></div>
   </section>
 
+  <section id="race" hidden>
+    <div class="racehead"><span id="raceScore"></span><span id="raceClock" class="clock"></span></div>
+    <div class="timebar"><div id="raceBar"></div></div>
+    <p class="raceword" id="raceWord"></p>
+    <p class="racemsg" id="raceMsg" role="status"></p>
+    <div class="dehet">
+      <button id="tapDe" type="button">de</button>
+      <button id="tapHet" type="button">het</button>
+    </div>
+  </section>
+
+  <section id="score" hidden>
+    <div class="card center">
+      <h2>De tijd is om!</h2>
+      <div class="bigscore" id="scoreNum"></div>
+      <p id="scoreText"></p>
+    </div>
+    <div id="scoreWrong" hidden>
+      <h2>Leer deze woorden</h2>
+      <div class="chips" id="scoreWords"></div>
+    </div>
+  </section>
+
   <section id="end" hidden>
     <div class="card center">
       <h2>Klaar!</h2>
@@ -131,6 +154,80 @@ $('ansForm').addEventListener('submit', async (e) => {
   } catch (err) { $('ansErr').textContent = err.message; }
 });
 
+// --- De of het? ---
+// De telefoon speelt zelf door de woorden en stuurt na elke tik de hele rij naar de server.
+let race = null;
+
+function startRace(r) {
+  const now = Date.now();
+  race = { id: r.id, deck: r.deck, taps: r.taps, startAt: now + r.startsIn, endAt: now + r.left, ms: r.seconds * 1000, busy: false, sending: false, sent: r.taps };
+  race.right = [...r.taps].filter((t, i) => r.deck[i][1][0] === t).length;
+  showWord();
+}
+function showWord() {
+  race.busy = false;
+  for (const id of ['tapDe', 'tapHet']) $(id).className = '';
+  $('raceMsg').textContent = '';
+  $('raceMsg').className = 'racemsg';
+  tickRace();
+}
+function tickRace() {
+  if (!race) return;
+  const now = Date.now(), wait = race.startAt - now, left = Math.max(0, race.endAt - now);
+  const item = race.deck[race.taps.length];
+  const playing = wait <= 0 && left > 0 && !!item;
+  $('raceClock').textContent = Math.min(race.ms / 1000, Math.ceil(left / 1000)) + ' s';
+  $('raceClock').classList.toggle('low', left <= 10000);
+  $('raceBar').style.width = Math.min(100, left / race.ms * 100) + '%';
+  $('raceScore').textContent = `Goed: ${race.right}`;
+  $('tapDe').disabled = $('tapHet').disabled = !playing;
+  if (race.busy) return;  // het antwoord staat nog even in beeld
+  $('raceWord').textContent = wait > 0 ? String(Math.min(3, Math.ceil(wait / 1000))) : playing ? item[0] : 'Klaar!';
+}
+function tap(article) {
+  if (!race || race.busy || Date.now() < race.startAt || Date.now() >= race.endAt) return;
+  const item = race.deck[race.taps.length];
+  if (!item) return;
+  const good = item[1] === article;
+  race.busy = true;
+  race.taps += article[0];
+  if (good) race.right++;
+  $(item[1] === 'de' ? 'tapDe' : 'tapHet').className = 'good';
+  if (!good) $(article === 'de' ? 'tapDe' : 'tapHet').className = 'bad';
+  $('raceWord').textContent = `${item[1]} ${item[0]}`;
+  $('raceMsg').textContent = good ? '✓ Goed!' : `✗ Fout. Goed is: ${item[1]} ${item[0]}`;
+  $('raceMsg').className = 'racemsg ' + (good ? 'good' : 'bad');
+  tickRace();
+  sendTaps(race);
+  // Een fout kost tijd: het goede antwoord blijft langer staan.
+  const mine = race;
+  setTimeout(() => { if (race === mine) showWord(); }, good ? 400 : 1500);
+}
+async function sendTaps(r) {
+  if (r.sending) return;
+  r.sending = true;
+  while (r.sent !== r.taps && Date.now() < r.endAt + 2500) {
+    const taps = r.taps;
+    try {
+      const res = await fetch(`/api/room/${me.code}/taps`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pid: me.pid, race: r.id, taps }) });
+      if (res.ok) r.sent = taps;
+      else if (res.status < 500) break;
+      else throw new Error();
+    } catch { await new Promise((ok) => setTimeout(ok, 700)); }
+  }
+  r.sending = false;
+}
+$('tapDe').onclick = () => tap('de');
+$('tapHet').onclick = () => tap('het');
+setInterval(tickRace, 100);
+
+function renderScore({ right, total, wrong }) {
+  $('scoreNum').textContent = total ? `${right} van ${total}` : '–';
+  $('scoreText').textContent = !total ? 'Je hebt geen woorden gedaan.' : right === total ? 'Alles goed. Geweldig!' : 'woorden goed';
+  $('scoreWrong').hidden = !wrong.length;
+  $('scoreWords').replaceChildren(...wrong.map((w) => { const c = el('span', 'chip wordchip'); c.append(el('b', '', w.article), ' ' + w.word); return c; }));
+}
+
 function render(s) {
   $('who').textContent = s.me.name;
   // Na stoppen of afsluiten begint een nieuw spel met een leeg antwoordveld.
@@ -138,6 +235,15 @@ function render(s) {
   const plain = !!(s.headline && s.headline.plain);  // eenvoudige zin in plaats van krantenkop
   const kicker = `${plain ? 'Zin' : 'Kop'} ${s.idx + 1} van ${s.total}`;
 
+  if (s.phase === 'race') {
+    if (!race || race.id !== s.race.id) startRace(s.race);
+    return show('race');
+  }
+  race = null;
+  if (s.phase === 'score') {
+    renderScore(s.race.score);
+    return show('score');
+  }
   if (s.phase === 'lobby') {
     $('lobbyPlayers').replaceChildren(...s.players.map((p) => el('span', 'chip', p.name)));
     return show('lobby');

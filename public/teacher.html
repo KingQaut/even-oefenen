@@ -38,6 +38,7 @@
     <div class="gamepick" role="group" aria-label="Kies een spel">
       <button id="pickKop" aria-pressed="true">Maak de kop af</button>
       <button id="pickGrammar" aria-pressed="false">Grammatica</button>
+      <button id="pickArticles" aria-pressed="false">De of het?</button>
     </div>
     <div class="cols">
       <div class="card" id="grammarCard" hidden>
@@ -52,6 +53,19 @@
           <ul id="gExplainerList"></ul>
         </div>
         <p class="muted small">De zinnen zijn automatisch gemaakt en gecontroleerd met een script. Ziet u een fout? Klik bij de onthulling op een ander antwoord om het goed te keuren, en meld de fout aan de beheerder van deze site.</p>
+      </div>
+      <div class="card" id="articlesCard" hidden>
+        <h2>1. Kies een thema</h2>
+        <p class="muted small">De studenten zien steeds een woord en tikken op de of het. Iedereen speelt tegelijk, in eigen tempo, tot de tijd om is.</p>
+        <div id="themes"></div>
+        <div class="row" style="margin-top:12px">
+          <label for="aSeconds" style="margin:0">Tijd</label>
+          <select id="aSeconds"></select>
+        </div>
+        <div class="explainer">
+          <h3>Vertel dit eerst aan de klas</h3>
+          <ul id="aExplainerList"></ul>
+        </div>
       </div>
       <div class="card" id="kopCard">
         <h2>1. Koppen voorbereiden</h2>
@@ -113,6 +127,29 @@
     <div class="bar">
       <span class="muted small">Klik op een antwoord dat ook goed Nederlands is: dan krijgt het "Kan ook!".</span>
       <button class="primary" id="nextBtn">Volgende kop</button>
+    </div>
+  </section>
+
+  <section id="race" hidden>
+    <div class="kicker" id="raceKicker"></div>
+    <div class="bigclock" id="raceClock"></div>
+    <div class="timebar"><div id="raceBar"></div></div>
+    <p class="muted small">Achter elke naam staat hoeveel woorden de student al heeft gedaan.</p>
+    <div class="chips" id="racePlayers"></div>
+    <div class="bar"><span></span><button id="finishBtn">Stop de tijd en toon de uitslag</button></div>
+  </section>
+
+  <section id="score" hidden>
+    <div class="kicker" id="scoreKicker"></div>
+    <h2 id="scoreClass"></h2>
+    <ol class="podium" id="scoreTop"></ol>
+    <div id="scoreHardBox">
+      <h2>Moeilijke woorden</h2>
+      <div class="guesses" id="scoreHard"></div>
+    </div>
+    <div class="bar">
+      <button id="otherBtn">Ander spel of thema</button>
+      <button class="primary" id="rematchBtn">Nog een keer</button>
     </div>
   </section>
 
@@ -452,9 +489,65 @@ function renderGame() {
   $('pickGrammar').setAttribute('aria-pressed', game === 'grammar');
   $('kopCard').hidden = game !== 'kop';
   $('grammarCard').hidden = game !== 'grammar';
+  $('pickArticles').setAttribute('aria-pressed', game === 'articles');
+  $('articlesCard').hidden = game !== 'articles';
 }
 $('pickKop').onclick = () => { game = 'kop'; save('mdka_game', game); renderGame(); };
 $('pickGrammar').onclick = () => { game = 'grammar'; save('mdka_game', game); renderGame(); };
+
+$('pickArticles').onclick = () => { game = 'articles'; save('mdka_game', game); renderGame(); };
+
+// --- De of het? ---
+let aTheme = load('mdka_atheme', 'alles');
+let aSeconds = load('mdka_aseconds', 60);
+let themes = [];
+let clock = null;  // {startAt, endAt, ms}
+function renderThemes() {
+  $('themes').replaceChildren(...themes.map((t) => {
+    const b = el('button', 'topic', `${t.name} (${t.count} woorden)`);
+    b.setAttribute('aria-pressed', t.id === aTheme);
+    b.onclick = () => { aTheme = t.id; save('mdka_atheme', aTheme); renderThemes(); };
+    return b;
+  }));
+}
+fetch('/api/articles').then((r) => r.json()).then((d) => {
+  themes = d.themes;
+  if (!themes.some((t) => t.id === aTheme)) aTheme = themes[0].id;
+  if (!d.seconds.includes(aSeconds)) aSeconds = 60;
+  $('aSeconds').replaceChildren(...d.seconds.map((n) => { const o = el('option', '', `${n} seconden`); o.value = n; return o; }));
+  $('aSeconds').value = aSeconds;
+  $('aExplainerList').replaceChildren(...d.explainer.map((line) => el('li', '', line)));
+  renderThemes();
+}).catch(() => { $('themes').replaceChildren(el('p', 'error', 'De thema\'s laden lukt nu niet. Ververs de pagina.')); });
+$('aSeconds').onchange = () => { aSeconds = Number($('aSeconds').value); save('mdka_aseconds', aSeconds); };
+const startArticles = () => host('start', { game: 'articles', topic: aTheme, seconds: aSeconds });
+$('finishBtn').onclick = () => host('finish');
+$('rematchBtn').onclick = startArticles;
+$('otherBtn').onclick = () => host('lobby');
+function tickClock() {
+  if (!clock) return;
+  const now = Date.now(), wait = clock.startAt - now, left = Math.max(0, clock.endAt - now);
+  $('raceClock').textContent = wait > 0 ? `Start over ${Math.min(3, Math.ceil(wait / 1000))}…` : `${Math.ceil(left / 1000)} s`;
+  $('raceClock').classList.toggle('low', left <= 10000);
+  $('raceBar').style.width = Math.min(100, left / clock.ms * 100) + '%';
+}
+setInterval(tickClock, 100);
+
+function renderScore(r) {
+  $('scoreKicker').textContent = `De of het? · ${r.name}`;
+  $('scoreClass').textContent = r.total ? `Samen ${r.right} van ${r.total} woorden goed` : 'Niemand heeft geantwoord.';
+  $('scoreTop').replaceChildren(...r.top.map((p, i) => {
+    const li = el('li', '', `${['🥇', '🥈', '🥉'][i]} ${p.name} `);
+    li.append(el('span', 'muted', `${p.right} goed`));
+    return li;
+  }));
+  $('scoreHardBox').hidden = !r.hard.length;
+  $('scoreHard').replaceChildren(...r.hard.map((w) => {
+    const d = el('div', 'guess');
+    d.append(el('div', 'w', `${w.article} ${w.word}`), el('div', 'n', `${w.wrong} van ${w.total} keer fout`));
+    return d;
+  }));
+}
 
 function renderTopics() {
   const box = $('topics');
@@ -508,6 +601,7 @@ $('explainBtn').onclick = () => {
 };
 
 $('start').onclick = () => {
+  if (game === 'articles') return startArticles();
   if (game === 'grammar') {
     if (!gTopic) { $('err').textContent = 'Kies eerst een onderwerp bij stap 1.'; return; }
     return host('start', { game: 'grammar', topic: gTopic, count: gCount });
@@ -556,15 +650,24 @@ function renderJoin() {
 function render(s) {
   // Tijdens het spel blijft een kleine QR-code zichtbaar, zodat studenten opnieuw kunnen meedoen.
   $('miniQr').hidden = s.phase === 'lobby';
-  $('stopBtn').hidden = s.phase !== 'answer' && s.phase !== 'reveal';
-  // Uitleg bij het grammatica-onderwerp, op te vragen tijdens het spel.
-  const playing = s.phase === 'answer' || s.phase === 'reveal';
+  // Uitleg bij het onderwerp, op te vragen tijdens het spel.
+  const playing = ['answer', 'reveal', 'race'].includes(s.phase);
+  $('stopBtn').hidden = !playing;
   $('explainBtn').hidden = !(playing && s.topic);
   if (!playing || !s.topic) { $('playExplainer').hidden = true; $('explainBtn').setAttribute('aria-expanded', false); }
   if (s.topic) {
     $('playTopic').textContent = s.topic.name;
     $('playExplainerList').replaceChildren(...s.topic.explainer.map((line) => el('li', '', line)));
   }
+  if (s.phase !== 'race') clock = null;
+  if (s.phase === 'race') {
+    if (!clock || clock.id !== s.race.id) clock = { id: s.race.id, startAt: Date.now() + s.race.startsIn, endAt: Date.now() + s.race.left, ms: s.race.seconds * 1000 };
+    $('raceKicker').textContent = `De of het? · ${s.race.name}`;
+    $('racePlayers').replaceChildren(...s.players.map((p) => { const c = el('span', 'chip', p.name + ' '); c.append(el('b', '', String(p.count))); return c; }));
+    tickClock();
+    return show('race');
+  }
+  if (s.phase === 'score') { renderScore(s.race); return show('score'); }
   if (s.phase === 'lobby') $('qrOverlay').hidden = true;
   if (s.phase !== 'answer') { wasAllIn = false; document.title = BASE_TITLE; }
   const plain = !!(s.headline && s.headline.plain);  // eenvoudige zin in plaats van krantenkop

@@ -136,7 +136,7 @@ button.stop { padding: 8px 14px; font-size: .95rem; border-color: var(--line); c
 button.stop:hover { border-color: #b91c1c; color: #b91c1c; }
 
 /* Grammatica */
-.gamepick { display: inline-flex; gap: 0; margin-bottom: 16px; border: 2px solid var(--ink); border-radius: 10px; overflow: hidden; }
+.gamepick { display: inline-flex; gap: 0; margin-bottom: 16px; border: 2px solid var(--ink); border-radius: 10px; overflow: hidden; flex-wrap: wrap; max-width: 100%; }
 .gamepick button { border: 0; border-radius: 0; min-height: 48px; }
 .gamepick button[aria-pressed=true] { background: var(--ink); color: var(--card); }
 .topichead { font-size: .85rem; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin: 12px 0 6px; }
@@ -150,3 +150,24 @@ button.topic[aria-pressed=true] { border-color: var(--accent); background: #fff4
 .rule { background: #fff; border-inline-start: 4px solid var(--accent); padding: 10px 14px; border-radius: 6px; font-size: 1.05rem; }
 .count.allin { color: var(--good); background: var(--good-bg); border-radius: 8px; padding: 6px 12px; }
 button.primary.ready { background: var(--good); border-color: var(--good); box-shadow: 0 0 0 4px var(--good-bg); }
+
+/* De of het? */
+.racehead { display: flex; justify-content: space-between; font-size: 1.2rem; font-weight: 700; margin-bottom: 8px; }
+.clock { font-variant-numeric: tabular-nums; }
+.clock.low, .bigclock.low { color: #b91c1c; }
+.timebar { height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; margin-bottom: 16px; }
+.timebar div { height: 100%; background: var(--accent); }
+.raceword { font-family: var(--serif); font-weight: 700; font-size: clamp(2rem, 11vw, 3.4rem); line-height: 1.15; text-align: center; margin: 32px 0 8px; min-height: 1.2em; overflow-wrap: anywhere; }
+.racemsg { text-align: center; font-weight: 700; min-height: 1.5em; margin-bottom: 20px; }
+.racemsg.good { color: var(--good); }
+.racemsg.bad { color: #b91c1c; }
+.dehet { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.dehet button { min-height: 150px; font-size: 2.4rem; font-weight: 800; border-radius: 16px; background: #fff; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.dehet button.good { background: var(--good); border-color: var(--good); color: #fff; opacity: 1; }
+.dehet button.bad { background: #b91c1c; border-color: #b91c1c; color: #fff; opacity: 1; }
+.bigscore { font-family: var(--serif); font-size: 3rem; font-weight: 700; line-height: 1.2; color: var(--accent); }
+.wordchip { font-size: 1.15rem; padding: 8px 16px; }
+.bigclock { font-size: clamp(3rem, 12vw, 7rem); font-weight: 800; line-height: 1.1; text-align: center; margin-bottom: 16px; font-variant-numeric: tabular-nums; }
+.podium { list-style: none; margin: 0 0 24px; padding: 0; font-size: 1.6rem; font-weight: 700; }
+.podium li { padding: 6px 0; }
+.podium .muted { font-weight: 400; font-size: 1.2rem; }
