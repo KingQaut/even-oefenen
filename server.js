@@ -10,6 +10,9 @@ const PORT = process.env.PORT || 3000;
 const PUBLIC = path.join(__dirname, 'public');
 const ROOM_TTL_MS = 6 * 60 * 60 * 1000;
 const MAX_PLAYERS = 30;
+// Een open pagina vraagt elke seconde de stand op. Is een speler langer stil, dan mag
+// dezelfde naam opnieuw meedoen (bv. op een andere telefoon of in een andere browser).
+const AWAY_MS = 10 * 1000;
 const MAX_HEADLINES = 40;
 
 const rooms = new Map();
@@ -91,7 +94,8 @@ async function getNews(key) {
 }
 
 const EDGE =/^([^\p{L}\p{N}]*)(.*?)([^\p{L}\p{N}]*)$/u;
-const norm = (s) => String(s).trim().toLowerCase().match(EDGE)[2];
+// Telefoons typen vaak een krul-apostrof (foto’s); die telt als een gewone apostrof (foto's).
+const norm = (s) => String(s).replace(/[‘’ʼ`´]/g, "'").trim().toLowerCase().match(EDGE)[2];
 
 function newCode() {
   const abc = 'ABCDEFGHJKLMNPRSTUVWXYZ';
@@ -313,6 +317,7 @@ async function api(req, res, url) {
       return send(res, 200, view(room, null));
     }
     if (!pid || !room.players.has(pid)) return send(res, 404, { error: 'Speler niet gevonden.' });
+    room.players.get(pid).seen = Date.now();
     return send(res, 200, view(room, pid));
   }
 
@@ -322,12 +327,23 @@ async function api(req, res, url) {
   if (action === 'join') {
     const name = String(b.name || '').trim().replace(/\s+/g, ' ').slice(0, 20);
     if (!name) return send(res, 400, { error: 'Typ je naam.' });
-    if (room.players.size >= MAX_PLAYERS) return send(res, 400, { error: 'De klas is vol.' });
-    for (const p of room.players.values()) {
-      if (p.name.toLowerCase() === name.toLowerCase()) return send(res, 400, { error: 'Deze naam is al gekozen. Kies een andere naam.' });
-    }
     const pid = crypto.randomBytes(12).toString('hex');
-    room.players.set(pid, { name });
+    for (const [oldPid, p] of room.players) {
+      if (p.name.toLowerCase() !== name.toLowerCase()) continue;
+      if (Date.now() - p.seen < AWAY_MS) {
+        return send(res, 400, { error: 'Deze naam is al gekozen. Kies een andere naam. Ben jij dit? Sluit de oude pagina, wacht 10 seconden en probeer het opnieuw.' });
+      }
+      // Dezelfde student komt terug: neem de plaats en het antwoord over.
+      room.players.delete(oldPid);
+      room.players.set(pid, { name: p.name, seen: Date.now() });
+      if (room.answers.has(oldPid)) {
+        room.answers.set(pid, room.answers.get(oldPid));
+        room.answers.delete(oldPid);
+      }
+      return send(res, 200, { pid });
+    }
+    if (room.players.size >= MAX_PLAYERS) return send(res, 400, { error: 'De klas is vol.' });
+    room.players.set(pid, { name, seen: Date.now() });
     return send(res, 200, { pid });
   }
 
@@ -351,7 +367,9 @@ async function api(req, res, url) {
 }
 
 http.createServer((req, res) => {
-  const url = new URL(req.url, 'http://x');
+  let url;
+  // Een ongeldig adres (bv. "//") mag de server niet laten stoppen.
+  try { url = new URL(req.url, 'http://x'); } catch { res.writeHead(400); return res.end('Ongeldig adres'); }
   if (url.pathname.startsWith('/api/')) {
     return api(req, res, url).catch(() => send(res, 500, { error: 'Er ging iets mis.' }));
   }
